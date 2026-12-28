@@ -2,6 +2,46 @@ const { useState, useEffect, useRef, useCallback, useMemo } = React;
 const fz = (n) => `calc(${n}px * var(--fz, 1))`;
 
 const API_URL = 'https://script.google.com/macros/s/AKfycbyJAJwr3ILkVxnV3lUqmLzUss2S68DwEQU8J05dzXxCpSWACuby3qF3Jb3vrIDRrPKL/exec';
+
+const GUEST_MODE = true;
+let GUEST = false;
+let loginAsk = null;
+function askLogin() { if (!GUEST) return false; if (loginAsk) loginAsk(); return true; }
+const DEMO_LV = { names: ['루키', '스프린트', '올림픽', '하프', '아이언'], unit: { R: '권', A: 'P', S: 'km' }, R: [1, 3, 5, 7, 10], A: [2, 5, 9, 14, 20], S: [5, 10, 21.1, 42.195, 60] };
+const DEMO_RECENT = [
+  { id: 'd1', event: 'S', text: '러닝 · GPS 측정 2.51km', time: '2026-12-23 07:12', status: '인정', value: 2.51 },
+  { id: 'd2', event: 'A', text: '국립현대미술관 과천관 · 체크인', time: '2026-12-22 16:40', status: '인정', value: 2 },
+  { id: 'd3', event: 'R', text: '아몬드 · 퀴즈 5/5', time: '2026-12-21 21:03', status: '인정', value: 1 },
+  { id: 'd4', event: 'S', text: '배드민턴 클럽 · 교내 스포츠', time: '2026-12-19 17:30', status: '인정', value: 2 },
+  { id: 'd5', event: 'R', text: '불편한 편의점 · 퀴즈 4/5', time: '2026-12-16 20:11', status: '인정', value: 1 },
+  { id: 'd6', event: 'A', text: '합창 발표회 · 교내 활동', time: '2026-12-12 15:20', status: '인정', value: 1 },
+  { id: 'd7', event: 'S', text: '러닝 · GPS 측정 3.20km', time: '2026-12-10 06:58', status: '인정', value: 3.2 }
+];
+function demoWeek() {
+  const lab = ['일', '월', '화', '수', '목', '금', '토'], v = [[0, 0, 2.1], [1, 0, 0], [0, 2, 3.2], [0, 0, 0], [1, 0, 1.8], [0, 1, 0], [0, 0, 2.5]];
+  return v.map((x, i) => { const dt = new Date(Date.now() - (6 - i) * 864e5); return { date: dt.toISOString().slice(0, 10), label: lab[dt.getDay()], R: x[0], A: x[1], S: x[2] }; });
+}
+function demoRank(ev) {
+  const nicks = ['달빛러너', '책벌레', '피아노숲', '새벽러닝', '하늘색', '도서관지기', '노을', '별빛', '마라토너', '스케치북'];
+  const base = ev === 'R' ? 12 : ev === 'A' ? 22 : ev === 'S' ? 64 : 286;
+  return nicks.map((n, i) => ({ rank: i + 1, nick: n, grade: (i % 3) + 1, overall: i < 2 ? 5 : 4 - Math.floor(i / 3), value: Math.round(base * (1 - i * 0.07) * 10) / 10, lv: { R: 5 - Math.floor(i / 3), A: 5 - Math.floor(i / 4), S: 5 - Math.floor(i / 3) }, me: false }));
+}
+const DEMO = {
+  home: () => ({
+    season: { start: '2026-10-13', end: '2026-12-31', dday: Math.max(0, Math.ceil((new Date('2026-12-31T23:59:59+09:00') - Date.now()) / 864e5)) },
+    profile: { nick: '둘러보기', grade: 2 },
+    totals: { R: 4, A: 6, S: 12.4, conv: 2, pct: { R: 40, A: 30, S: 21 }, lv: { R: 2, A: 2, S: 2 }, overall: 2, ras: 91 },
+    levels: DEMO_LV, rank: 12, participants: 86, rankDelta: 3, sport: { per: 2, day: 2, total: 30 },
+    next: { done: false, levelName: '올림픽', need: [{ event: 'R', left: 1, unit: '권' }, { event: 'A', left: 3, unit: 'P' }, { event: 'S', left: 8.7, unit: 'km' }] },
+    week: demoWeek(), recent: DEMO_RECENT.slice(0, 4)
+  }),
+  books: { books: [['아몬드', '손원평', 23], ['불편한 편의점', '김호연', 19], ['완득이', '김려령', 15], ['페인트', '이희영', 12], ['어린 왕자', '앙투안 드 생텍쥐페리', 11], ['데미안', '헤르만 헤세', 9], ['구의 증명', '최진영', 7], ['죽은 시인의 사회', 'N. H. 클라인바움', 6]].map((b, i) => ({ id: 'db' + i, title: b[0], author: b[1], passed: false, passCount: b[2] })) },
+  ranking: (d) => ({ total: 86, list: demoRank(d && d.event), me: null }),
+  myRecords: { records: DEMO_RECENT },
+  sportInfo: { rule: { per: 2, day: 2, total: 30, top: 60, gap: 30 }, totals: { S: 12.4, lv: { R: 2, A: 2, S: 2 } }, levels: DEMO_LV, measured: 10.4, conv: 2, records: [] },
+  eventMine: { records: [] },
+  artCurrent: { checkin: null }
+};
 const THEMES = {
   blue: { name: '밝은 블루', C: { R: '#2F6BFF', A: '#F08A1F', S: '#10B585' }, rgb: { R: '47,107,255', A: '240,138,31', S: '16,181,133' }, ln: '15,42,74', sf: '#FFFFFF', tx: '#0F2A4A', t15: '#3A5272', t3: '#8197B3', sep: '#A5B6CB', empty: '#D9E5F3', avatar: '#E3ECF7', warnTx: '#A55A00', errTx: '#C2412F', weak: '#E5483A', quizNext: '#9FC2FF', pod: '#EEF4FC', podFade: 'rgba(238,244,252,.2)', fadeTo: 'rgba(255,255,255,1)', fadeTo0: 'rgba(255,255,255,0)', medal2: '#9AA8BA', photoChip: 'rgba(255,255,255,.88)',
     prev: { bg: 'radial-gradient(130% 50% at 50% 0%, #3E9FF7 0%, rgba(62,159,247,0) 72%), linear-gradient(180deg, #74BBFB 0%, #94CBFD 45%, #B4DAFF 100%)', card: '#FFFFFF', cardSh: '0 4px 10px rgba(10,60,140,.18)', sub: '#D6E2F0', pill: 'linear-gradient(180deg,#2E8BFF 0%,#1667E8 100%)', pillTx: '#FFFFFF' } },
@@ -34,6 +74,12 @@ const store = {
 };
 
 async function api(action, data) {
+  if (GUEST) {
+    const v = DEMO[action];
+    if (v) return JSON.parse(JSON.stringify(typeof v === 'function' ? v(data) : v));
+    askLogin();
+    const e = new Error(''); e.server = true; throw e;
+  }
   const body = Object.assign({ action }, data || {});
   if (!body.token) body.token = store.get('ras_token') || '';
   let lastErr;
@@ -54,7 +100,7 @@ async function api(action, data) {
 }
 
 let toastSet = null;
-function toast(msg) { if (toastSet) toastSet(msg); }
+function toast(msg) { if (toastSet && msg) toastSet(msg); }
 
 function Icon({ name, size = 22, sw = 1.9, color = 'currentColor' }) {
   const P = {
@@ -228,9 +274,9 @@ function PwInput({ id, value, onChange, placeholder, onEnter }) {
   );
 }
 
-function JoinScreen({ onDone, prev, rejected }) {
+function JoinScreen({ onDone, prev, rejected, initMode, onGuest }) {
   const remembered = store.get('ras_hakbun') || '';
-  const [mode, setMode] = useState(prev || rejected ? 'join' : 'login');
+  const [mode, setMode] = useState(prev || rejected ? 'join' : (initMode || 'login'));
   const [hb, setHb] = useState(prev ? prev.hakbun : remembered);
   const [name, setName] = useState(prev ? prev.name : '');
   const [nick, setNick] = useState(prev ? prev.nick : '');
@@ -276,7 +322,8 @@ function JoinScreen({ onDone, prev, rejected }) {
   const Tab = ({ k, label }) => <button type="button" onClick={() => setMode(k)} style={{ flex: 1, height: 44, border: 0, borderRadius: 14, background: mode === k ? 'var(--sf)' : 'transparent', boxShadow: mode === k ? 'inset 0 0 0 1.5px var(--r)' : 'none', color: mode === k ? 'var(--tx)' : 'var(--t2)', fontSize: fz(15), fontWeight: mode === k ? 800 : 600 }}>{label}</button>;
   return (
     <div className="app nonav fade">
-      <div style={{ padding: '48px 24px 0' }}><Logo big /></div>
+      {onGuest && <button type="button" onClick={onGuest} className="row" style={{ margin: '16px 16px 0', alignSelf: 'flex-start', height: 36, padding: '0 14px 0 10px', gap: 4, borderRadius: 999, border: 0, background: 'var(--sf)', boxShadow: 'inset 0 0 0 1px var(--line)', color: 'var(--t2)', fontSize: fz(13), fontWeight: 700 }}><Icon name="back" size={16} sw={2.4} />둘러보기로 돌아가기</button>}
+      <div style={{ padding: onGuest ? '20px 24px 0' : '48px 24px 0' }}><Logo big /></div>
       <p style={{ margin: '16px 24px 0', fontSize: fz(15), lineHeight: 1.55, color: 'var(--t2)' }}>독서 · 예술 · 스포츠 세 종목을 모두 완주하면 <b style={{ color: 'var(--tx)' }}>철인</b>이 돼요.</p>
       {rejected && <div style={{ margin: '16px 16px 0', padding: '12px 14px', borderRadius: 14, background: 'rgba(255,107,90,.1)', boxShadow: 'inset 0 0 0 1px rgba(255,107,90,.35)', color: TH.errTx, fontSize: fz(13) }}>지난 신청이 반려됐어요. 학번과 이름을 다시 확인해 주세요.</div>}
       <div style={{ margin: '20px 16px 0', padding: 4, background: 'var(--sf3)', borderRadius: 18, boxShadow: 'inset 0 0 0 1px var(--line)', display: 'flex', gap: 4 }}>
@@ -444,6 +491,28 @@ function ThemeSheet({ onClose }) {
   );
 }
 
+function LoginSheet({ onLogin, onJoin, onClose }) {
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--scrim)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div className="col fade" onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 480, background: 'var(--sheet)', borderRadius: '28px 28px 0 0', padding: '10px 20px calc(env(safe-area-inset-bottom,0px) + 22px)', gap: 10, boxShadow: '0 -12px 40px rgba(0,0,0,.25)' }}>
+        <span style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, background: 'var(--track)', marginBottom: 10 }} />
+        <div className="col" style={{ alignItems: 'center', gap: 10, textAlign: 'center' }}>
+          <span style={{ width: 56, height: 56, borderRadius: 18, background: `rgba(${TH.rgb.R},.12)`, color: 'var(--r)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+          </span>
+          <span style={{ fontSize: fz(21), fontWeight: 900, letterSpacing: -.5 }}>로그인하면 기록이 저장돼요</span>
+          <span className="muted" style={{ fontSize: fz(14), lineHeight: 1.55 }}>퀴즈 풀기 · 러닝 측정 · 체크인은<br />참가 등록한 학생만 할 수 있어요</span>
+        </div>
+        <div className="col" style={{ gap: 10, marginTop: 14 }}>
+          <button type="button" className="btn" onClick={onLogin}>로그인</button>
+          <button type="button" className="btn ghost" onClick={onJoin}>처음 참가하기</button>
+          <button type="button" onClick={onClose} style={{ height: 44, border: 0, background: 'none', color: 'var(--t2)', fontSize: fz(14), fontWeight: 700 }}>계속 둘러보기</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function HomeScreen({ go, refreshKey }) {
   const [st, reload] = useAsync(() => api('home'), [refreshKey]);
   const [themeOpen, setThemeOpen] = useState(false);
@@ -465,12 +534,24 @@ function HomeScreen({ go, refreshKey }) {
         <button type="button" aria-label="앱 색상" onClick={() => setThemeOpen(true)} style={{ width: 42, height: 42, borderRadius: 999, border: 0, background: 'var(--sf)', boxShadow: 'var(--cardsh)', color: 'var(--r)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, alignSelf: 'flex-start' }}><Icon name="palette" size={20} sw={1.8} /></button>
       </header>
       {themeOpen && <ThemeSheet onClose={() => setThemeOpen(false)} />}
+      {GUEST && (
+        <button type="button" onClick={() => askLogin()} className="row" style={{ margin: '14px 16px 0', width: 'calc(100% - 32px)', border: 0, borderRadius: 18, padding: '12px 12px 12px 16px', gap: 12, background: 'var(--sf)', boxShadow: `var(--cardsh), inset 0 0 0 1.5px rgba(${TH.rgb.R},.35)`, color: 'var(--tx)', textAlign: 'left' }}>
+          <span style={{ width: 36, height: 36, borderRadius: 12, background: `rgba(${TH.rgb.R},.12)`, color: 'var(--r)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+          </span>
+          <span className="col" style={{ flexGrow: 1, gap: 2, minWidth: 0 }}>
+            <span style={{ fontSize: fz(15), fontWeight: 800 }}>둘러보기 중이에요</span>
+            <span className="muted" style={{ fontSize: fz(12), lineHeight: 1.4 }}>지금 보이는 기록은 예시예요 · 기록하려면 로그인</span>
+          </span>
+          <span style={{ height: 38, padding: '0 16px', borderRadius: 999, background: 'var(--r)', color: '#fff', fontSize: fz(14), fontWeight: 800, display: 'flex', alignItems: 'center', flexShrink: 0 }}>로그인</span>
+        </button>
+      )}
       {t.overall >= 5 && <button onClick={() => go('ironman')} style={{ margin: '14px 16px 0', width: 'calc(100% - 32px)', border: 0, borderRadius: 18, padding: '14px 16px', background: `linear-gradient(90deg,rgba(245,196,81,.2),${TH.fadeTo})`, boxShadow: 'inset 0 0 0 1.5px rgba(245,196,81,.5)', color: 'var(--tx)', fontSize: fz(15), fontWeight: 800, textAlign: 'left' }}>🏅 철인 달성! 기록 보기 →</button>}
       <section className="card col" style={{ margin: '14px 16px 0', padding: 20, gap: 16, background: `radial-gradient(120% 90% at 0% 0%, rgba(${TH.rgb.R},.13) 0%, ${TH.fadeTo0} 55%), var(--sf)` }}>
         <div className="row" style={{ gap: 10 }}>
           <span style={{ width: 32, height: 32, borderRadius: 999, background: TH.avatar, boxShadow: 'inset 0 0 0 1.5px var(--r)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fz(13), fontWeight: 700 }}>{d.profile.nick.charAt(0)}</span>
           <span style={{ fontSize: fz(15), fontWeight: 700 }}>{d.profile.nick}</span>
-          <span className="muted" style={{ fontSize: fz(13) }}>{d.profile.grade}학년</span>
+          {GUEST ? <span style={{ fontSize: fz(11), fontWeight: 800, color: 'var(--a)', background: TINT.A, padding: '3px 8px', borderRadius: 6 }}>예시</span> : <span className="muted" style={{ fontSize: fz(13) }}>{d.profile.grade}학년</span>}
         </div>
         <div className="row" style={{ gap: 12 }}>
           <Triangle pct={t.pct} />
@@ -978,6 +1059,7 @@ function ArtTab({ go }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => { api('artCurrent').then(r => setCur(r.checkin)).catch(() => {}); }, []);
   async function find() {
+    if (askLogin()) return;
     setFinding(true);
     try { const c = await getPosition(); const r = await api('artNearby', { lat: c.latitude, lng: c.longitude }); setPlaces({ list: r.places, radius: r.radius, lat: c.latitude, lng: c.longitude }); }
     catch (e) { toast(e.message); }
@@ -1577,13 +1659,18 @@ function StudentApp() {
   const [stack, setStack] = useState([]);
   const [tab, setTab] = useState('home');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [ask, setAsk] = useState(false);
+  loginAsk = () => setAsk(true);
+  const toGuest = () => { GUEST = true; setPhase({ s: 'main', profile: null }); };
+  const toJoin = (mode) => { setAsk(false); GUEST = false; setStack([]); setTab('home'); setPhase({ s: 'join', mode }); };
   const check = useCallback(() => {
-    if (!store.get('ras_token')) { setPhase({ s: 'join' }); return; }
+    if (!store.get('ras_token')) { if (GUEST_MODE) toGuest(); else setPhase({ s: 'join' }); return; }
+    GUEST = false;
     api('session').then(r => {
       if (r.status === '승인') { if (r.season) store.set('ras_season', JSON.stringify(r.season)); setPhase({ s: 'main', profile: r.profile }); }
       else if (r.status === '대기') setPhase({ s: 'wait', req: r.request });
       else if (r.status === '반려') setPhase({ s: 'join', rejected: true, prev: r.request });
-      else { store.set('ras_token', null); setPhase({ s: 'join' }); }
+      else { store.set('ras_token', null); if (GUEST_MODE) toGuest(); else setPhase({ s: 'join' }); }
     }).catch(e => setPhase(p => p.s === 'loading' ? { s: 'error', msg: e.message } : p));
   }, []);
   useEffect(() => { check(); }, []);
@@ -1595,7 +1682,8 @@ function StudentApp() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
-  const go = useCallback((name, props) => { history.pushState({ d: Date.now() }, ''); setStack(s => s.concat([{ name, props: props || {} }])); }, []);
+  const GATED = ['quiz', 'bookEssay', 'artEssay', 'artEvent', 'artCheckin', 'runReady', 'run', 'sportEvent', 'sportPhoto'];
+  const go = useCallback((name, props) => { if (GUEST && GATED.indexOf(name) >= 0) { setAsk(true); return; } history.pushState({ d: Date.now() }, ''); setStack(s => s.concat([{ name, props: props || {} }])); }, []);
   const back = useCallback(() => { history.back(); }, []);
   const replace = useCallback((name, props) => setStack(s => s.slice(0, -1).concat([{ name, props: props || {} }])), []);
   const home = useCallback(() => { const n = stack.length; setStack([]); setTab('home'); if (n) history.go(-n); }, [stack.length]);
@@ -1603,14 +1691,15 @@ function StudentApp() {
 
   if (phase.s === 'loading') return <div className="app nonav" style={{ alignItems: 'center', justifyContent: 'center' }}><Logo big /></div>;
   if (phase.s === 'error') return <div className="app nonav"><ErrorBox msg={phase.msg} onRetry={() => { setPhase({ s: 'loading' }); check(); }} /></div>;
-  if (phase.s === 'join') return <JoinScreen onDone={check} prev={phase.prev} rejected={phase.rejected} />;
+  if (phase.s === 'join') return <JoinScreen onDone={check} prev={phase.prev} rejected={phase.rejected} initMode={phase.mode} onGuest={GUEST_MODE && !phase.prev && !phase.rejected ? toGuest : null} />;
+  const sheet = ask && <LoginSheet onLogin={() => toJoin('login')} onJoin={() => toJoin('join')} onClose={() => setAsk(false)} />;
   if (phase.s === 'wait') return <WaitScreen req={phase.req} onCheck={check} onEdit={() => setPhase({ s: 'join', prev: phase.req })} />;
 
   const top = stack[stack.length - 1];
   if (top) {
     const p = top.props || {};
     const common = { back, go, replace, home };
-    switch (top.name) {
+    const el = (() => { switch (top.name) {
       case 'record': return <RecordScreen {...common} item={p} tab={p.tab || store.get('ras_tab') || 'R'} />;
       case 'quiz': return <QuizScreen {...common} book={p.book} />;
       case 'quizResult': return <QuizResultScreen {...common} result={p.result} />;
@@ -1628,10 +1717,12 @@ function StudentApp() {
       case 'records': return <RecordsScreen back={back} />;
       case 'ironman': return <IronmanScreen back={back} />;
       default: return null;
-    }
+    } })();
+    return <>{el}{sheet}</>;
   }
   return (
     <div className="app">
+      {sheet}
       {tab === 'home' ? <HomeScreen go={go} refreshKey={refreshKey} /> : <RankingScreen />}
       <nav className="nav">
         <button className={tab === 'home' ? 'on' : ''} onClick={() => setTab('home')}><Icon name="home" />홈</button>
