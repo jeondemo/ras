@@ -102,9 +102,17 @@ a{color:var(--link)}
 .tabbar button.on{background:var(--btn);color:var(--btntx);font-weight:800}
 .pill{font-size:calc(11px * var(--fz,1));font-weight:800;color:var(--bg);background:var(--red);padding:1px 7px;border-radius:99px;margin-left:6px}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--r)}
+@media (min-width:640px){
+html:not(.is-admin),html:not(.is-admin) body{height:100%;overflow:hidden;background:#EEF2F8}
+html:not(.is-admin) body::before{display:none}
+html:not(.is-admin) #root{position:relative;width:400px;height:min(860px,calc(100vh - 56px));margin:28px auto 0;border-radius:44px;overflow:hidden;transform:translateZ(0);background:var(--bgimg);background-color:var(--bgbase);box-shadow:0 0 0 10px #161B26,0 0 0 11px #3A4254,0 30px 80px rgba(15,42,74,.28)}
+html:not(.is-admin) #root>.app{height:100%;min-height:0;max-width:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+html:not(.is-admin) #root>.app::-webkit-scrollbar{display:none}
+}
 </style>
 </head>
 <body>
+<script>if(window.RAS_ADMIN||location.hash.replace('#','')==='admin')document.documentElement.classList.add('is-admin');</script>
 <div id="root"></div>
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
